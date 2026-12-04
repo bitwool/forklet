@@ -1,0 +1,30 @@
+mode: rule
+allow-lan: false
+ipv6: false
+log-level: info
+external-controller: 127.0.0.1:{{.API}}
+secret: '{{.Secret}}'
+dns: {enable: false}
+tun: {enable: false}
+profile: {store-selected: false}
+listeners:
+  - {name: input-a, type: mixed, listen: 127.0.0.1, port: {{.A}}, udp: false, proxy: gate-a}
+  - {name: input-b, type: mixed, listen: 127.0.0.1, port: {{.B}}, udp: false, proxy: gate-b}
+proxy-providers:
+  provider-a:
+    type: file
+    path: ./a.yaml
+    health-check: {enable: true, url: '{{.Health}}', expected-status: '204', interval: 300, timeout: 1500, lazy: false}
+  provider-b:
+    type: file
+    path: ./b.yaml
+    health-check: {enable: true, url: '{{.Health}}', expected-status: '204', interval: 300, timeout: 1500, lazy: false}
+proxy-groups:
+  - {name: gate-a, type: select, proxies: [REJECT, auto-a], use: [provider-a]}
+  - {name: gate-b, type: select, proxies: [REJECT, auto-b], use: [provider-b]}
+  - {name: auto-a, type: url-test, use: [provider-a], filter: '{{.FilterA}}', url: '{{.Health}}', expected-status: '204', interval: 300, tolerance: 0, empty-fallback: REJECT}
+  - {name: auto-b, type: url-test, use: [provider-b], url: '{{.Health}}', expected-status: '204', interval: 300, tolerance: 0, empty-fallback: REJECT}
+rules:
+  - IN-NAME,input-a,gate-a
+  - IN-NAME,input-b,gate-b
+  - MATCH,REJECT
